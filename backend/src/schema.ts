@@ -13,5 +13,6 @@ export const typeDefs = `
 
   type Mutation {
     addEmployee(name: String!, email: String!, role: String!): Employee!
+    updateEmployee(id: ID!, name: String!): Employee!
   }
 `;

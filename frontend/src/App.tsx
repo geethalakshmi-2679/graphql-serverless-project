@@ -16,7 +16,7 @@ function App() {
   const [role, setRole] = useState("");
   const [message, setMessage] = useState("Loading employees...");
 
-  const API = "http://localhost:4000/";
+  const API = "https://d4pv47tdhzlbi.cloudfront.net/";
 
   async function loadEmployees() {
     try {

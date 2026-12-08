@@ -1,7 +1,9 @@
-import { pool } from "../db";
+import { getPool } from "../db";
 
 export const handler = async () => {
   try {
+    const pool = await getPool();
+
     const result = await pool.query(
       "SELECT id, name, email, role FROM employees ORDER BY id"
     );

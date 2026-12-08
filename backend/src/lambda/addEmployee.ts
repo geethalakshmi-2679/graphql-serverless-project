@@ -1,26 +1,15 @@
-
-import { pool } from "../db";
+import { getPool } from "../db";
 
 export const handler = async (event: any) => {
   try {
+    const pool = await getPool();
     const body = JSON.parse(event.body || "{}");
-
-    const { name, email, role } = body;
-
-    if (!name || !email || !role) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({
-          message: "Name, email and role are required"
-        })
-      };
-    }
 
     const result = await pool.query(
       `INSERT INTO employees (name, email, role)
        VALUES ($1, $2, $3)
        RETURNING id, name, email, role`,
-      [name, email, role]
+      [body.name, body.email, body.role]
     );
 
     return {

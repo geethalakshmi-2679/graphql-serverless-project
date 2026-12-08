@@ -1,5 +1,4 @@
-
-import { pool } from "./db";
+import { getPool } from "./db";
 
 const useDatabase = process.env.USE_DATABASE === "true";
 
@@ -14,6 +13,7 @@ export const resolvers = {
     employees: async () => {
       if (!useDatabase) return employees;
 
+      const pool = await getPool();
       const result = await pool.query(
         "SELECT id, name, email, role FROM employees ORDER BY id"
       );
@@ -25,6 +25,7 @@ export const resolvers = {
         return employees.find((item) => item.id === args.id) || null;
       }
 
+      const pool = await getPool();
       const result = await pool.query(
         "SELECT id, name, email, role FROM employees WHERE id = $1",
         [args.id]
@@ -44,6 +45,7 @@ export const resolvers = {
         return employee;
       }
 
+      const pool = await getPool();
       const result = await pool.query(
         `INSERT INTO employees (name, email, role)
          VALUES ($1, $2, $3)
@@ -51,6 +53,30 @@ export const resolvers = {
         [args.name, args.email, args.role]
       );
 
+      return result.rows[0];
+    },
+
+    updateEmployee: async (
+      _: unknown,
+      args: { id: string; name: string }
+    ) => {
+      if (!useDatabase) {
+        const employee = employees.find((item) => item.id === args.id);
+        if (!employee) throw new Error("Employee not found");
+        employee.name = args.name;
+        return employee;
+      }
+
+      const pool = await getPool();
+      const result = await pool.query(
+        `UPDATE employees
+         SET name = $2
+         WHERE id = $1
+         RETURNING id, name, email, role`,
+        [args.id, args.name]
+      );
+
+      if (!result.rows[0]) throw new Error("Employee not found");
       return result.rows[0];
     }
   }

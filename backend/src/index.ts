@@ -1,9 +1,12 @@
-
+import express from "express";
+import cors from "cors";
 import { ApolloServer } from "@apollo/server";
-import { startStandaloneServer } from "@apollo/server/standalone";
+import { expressMiddleware } from "@as-integrations/express5";
 
 import { typeDefs } from "./schema";
 import { resolvers } from "./resolvers";
+
+const app = express();
 
 const server = new ApolloServer({
   typeDefs,
@@ -11,11 +14,23 @@ const server = new ApolloServer({
 });
 
 async function startServer() {
-  const { url } = await startStandaloneServer(server, {
-    listen: { port: 4000 }
+  await server.start();
+
+  app.get("/health", (_req, res) => {
+    res.status(200).json({ status: "ok" });
   });
 
-  console.log(`GraphQL Server ready at ${url}`);
+  app.use(
+    "/",
+    cors(),
+    express.json(),
+    expressMiddleware(server)
+  );
+
+  app.listen(4000, "0.0.0.0", () => {
+    console.log("GraphQL Server ready on port 4000");
+    console.log("Health endpoint ready at /health");
+  });
 }
 
 startServer();

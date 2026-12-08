@@ -1,45 +1,77 @@
-
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 
-Description: Employee GraphQL Serverless Application
-
-Globals:
-  Function:
-    Runtime: nodejs22.x
-    Timeout: 15
-    MemorySize: 256
-    Environment:
-      Variables:
-        DB_HOST: !Ref DBHost
-        DB_PORT: !Ref DBPort
-        DB_NAME: !Ref DBName
-        DB_USER: !Ref DBUser
-        DB_PASSWORD: !Ref DBPassword
+Description: Employee Serverless API with RDS PostgreSQL
 
 Parameters:
   DBHost:
     Type: String
-    Default: localhost
-  DBPort:
-    Type: String
-    Default: '5432'
+    Default: graphql-postgres-db.c7oqs68qqye0.ap-south-1.rds.amazonaws.com
+
   DBName:
     Type: String
-    Default: employee_db
-  DBUser:
+    Default: graphql_db
+
+  DBSecretArn:
     Type: String
-    Default: postgres
-  DBPassword:
-    Type: String
-    NoEcho: true
+    Default: arn:aws:secretsmanager:ap-south-1:379648113420:secret:rds!db-6573facd-5161-45a7-a032-f5f394a50787-7A2r4w
+
+  PrivateSubnetIds:
+    Type: CommaDelimitedList
+    Default: subnet-06034512bfb5f968b,subnet-09b35ef8709a9abc8
+
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Default: sg-0460a829f261b82b8
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        DB_HOST: !Ref DBHost
+        DB_PORT: '5432'
+        DB_NAME: !Ref DBName
+        DB_SECRET_ARN: !Ref DBSecretArn
+        DB_SSL: 'true'
+        DB_CA_FILE: /var/task/global-bundle.pem
+    VpcConfig:
+      SubnetIds: !Ref PrivateSubnetIds
+      SecurityGroupIds:
+        - !Ref LambdaSecurityGroup
 
 Resources:
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+      Policies:
+        - PolicyName: ReadDatabaseSecret
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                Resource: !Ref DBSecretArn
+
   GetEmployeesFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: .
       Handler: dist/lambda/getEmployees.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
       Events:
         GetEmployees:
           Type: Api
@@ -52,6 +84,7 @@ Resources:
     Properties:
       CodeUri: .
       Handler: dist/lambda/getEmployee.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
       Events:
         GetEmployee:
           Type: Api
@@ -64,6 +97,7 @@ Resources:
     Properties:
       CodeUri: .
       Handler: dist/lambda/addEmployee.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
       Events:
         AddEmployee:
           Type: Api
@@ -73,5 +107,5 @@ Resources:
 
 Outputs:
   EmployeeApi:
-    Description: Employee API endpoint
+    Description: Employee REST API endpoint
     Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"

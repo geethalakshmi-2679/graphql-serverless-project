@@ -14,6 +14,7 @@ function App() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState("Loading employees...");
 
   const API = "https://d4pv47tdhzlbi.cloudfront.net/";
@@ -55,9 +56,9 @@ function App() {
         body: JSON.stringify({
           query: `mutation {
             addEmployee(
-              name: "${name}"
-              email: "${email}"
-              role: "${role}"
+              name: ${JSON.stringify(name)}
+              email: ${JSON.stringify(email)}
+              role: ${JSON.stringify(role)}
             ) {
               id
               name
@@ -81,6 +82,54 @@ function App() {
     }
   }
 
+  async function updateEmployee(e: React.FormEvent) {
+    e.preventDefault();
+
+    if (!editingId) return;
+
+    try {
+      const response = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: `mutation {
+            updateEmployee(
+              id: ${JSON.stringify(editingId)}
+              name: ${JSON.stringify(name)}
+            ) {
+              id
+              name
+              email
+              role
+            }
+          }`
+        })
+      });
+
+      const result = await response.json();
+      if (result.errors) throw new Error(result.errors[0].message);
+
+      setEditingId(null);
+      setName("");
+      setMessage("Employee updated successfully!");
+      await loadEmployees();
+    } catch (error) {
+      setMessage("Unable to update employee.");
+    }
+  }
+
+  function editEmployee(employee: Employee) {
+    setEditingId(employee.id);
+    setName(employee.name);
+    setMessage("Edit employee name and click Update.");
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setName("");
+    setMessage("");
+  }
+
   useEffect(() => {
     loadEmployees();
   }, []);
@@ -89,9 +138,9 @@ function App() {
     <div className="App">
       <h1>Employee Management</h1>
 
-      <h2>Add Employee</h2>
+      <h2>{editingId ? "Edit Employee" : "Add Employee"}</h2>
 
-      <form onSubmit={addEmployee}>
+      <form onSubmit={editingId ? updateEmployee : addEmployee}>
         <input
           placeholder="Employee name"
           value={name}
@@ -99,22 +148,34 @@ function App() {
           required
         />
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+        {!editingId && (
+          <>
+            <input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
 
-        <input
-          placeholder="Role"
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          required
-        />
+            <input
+              placeholder="Role"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              required
+            />
+          </>
+        )}
 
-        <button type="submit">Add Employee</button>
+        <button type="submit">
+          {editingId ? "Update Employee" : "Add Employee"}
+        </button>
+
+        {editingId && (
+          <button type="button" onClick={cancelEdit}>
+            Cancel
+          </button>
+        )}
       </form>
 
       <p>{message}</p>
@@ -126,6 +187,9 @@ function App() {
           <p><strong>{employee.name}</strong></p>
           <p>{employee.email}</p>
           <p>{employee.role}</p>
+          <button type="button" onClick={() => editEmployee(employee)}>
+            Edit
+          </button>
           <hr />
         </div>
       ))}

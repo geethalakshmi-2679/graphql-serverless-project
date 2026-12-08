@@ -15,4 +15,8 @@ export const typeDefs = `
     addEmployee(name: String!, email: String!, role: String!): Employee!
     updateEmployee(id: ID!, name: String!): Employee!
   }
+
+  type Subscription {
+    employeeAdded: Employee!
+  }
 `;

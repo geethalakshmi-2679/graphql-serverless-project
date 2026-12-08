@@ -1,4 +1,9 @@
+
 import { getPool } from "./db";
+import { PubSub } from "graphql-subscriptions";
+
+const pubsub = new PubSub();
+const EMPLOYEE_ADDED = "EMPLOYEE_ADDED";
 
 const useDatabase = process.env.USE_DATABASE === "true";
 
@@ -39,21 +44,24 @@ export const resolvers = {
       _: unknown,
       args: { name: string; email: string; role: string }
     ) => {
+      let employee;
+
       if (!useDatabase) {
-        const employee = { id: String(Date.now()), ...args };
+        employee = { id: String(Date.now()), ...args };
         employees.push(employee);
-        return employee;
+      } else {
+        const pool = await getPool();
+        const result = await pool.query(
+          `INSERT INTO employees (name, email, role)
+           VALUES ($1, $2, $3)
+           RETURNING id, name, email, role`,
+          [args.name, args.email, args.role]
+        );
+        employee = result.rows[0];
       }
 
-      const pool = await getPool();
-      const result = await pool.query(
-        `INSERT INTO employees (name, email, role)
-         VALUES ($1, $2, $3)
-         RETURNING id, name, email, role`,
-        [args.name, args.email, args.role]
-      );
-
-      return result.rows[0];
+      await pubsub.publish(EMPLOYEE_ADDED, { employeeAdded: employee });
+      return employee;
     },
 
     updateEmployee: async (
@@ -78,6 +86,12 @@ export const resolvers = {
 
       if (!result.rows[0]) throw new Error("Employee not found");
       return result.rows[0];
+    }
+  },
+
+  Subscription: {
+    employeeAdded: {
+      subscribe: () => pubsub.asyncIterableIterator(EMPLOYEE_ADDED)
     }
   }
 };
